@@ -99,6 +99,41 @@ fn limit_stops_a_raw_obu_stream() {
 }
 
 #[test]
+fn ivf_frame_rate_reaches_y4m_header() {
+    if !have_vectors() {
+        return;
+    }
+    let payload = std::fs::read(media(BUS)).unwrap();
+    let file = tmp("ivf_frame_rate_reaches_y4m_header.ivf");
+    for (rate, scale, expected) in [
+        (24u32, 1u32, "F24:1"),
+        (30000, 1001, "F30000:1001"),
+        (0, 1001, "F30:1"),
+        (24, 0, "F30:1"),
+    ] {
+        let mut ivf = b"DKIF\0\0\x20\0AV02\x40\0\x40\0".to_vec();
+        ivf.extend(rate.to_le_bytes());
+        ivf.extend(scale.to_le_bytes());
+        ivf.extend(1u32.to_le_bytes());
+        ivf.extend([0; 4]);
+        ivf.extend((payload.len() as u32).to_le_bytes());
+        ivf.extend([0; 8]);
+        ivf.extend(&payload);
+        std::fs::write(&file, ivf).unwrap();
+
+        let out = rav2d(&[path(&file), "-q", "--limit", "1", "-o", "-"]);
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let header = out.stdout.split(|&b| b == b'\n').next().unwrap();
+        let header = std::str::from_utf8(header).unwrap();
+        assert!(header.split_whitespace().any(|s| s == expected), "{header}");
+    }
+}
+
+#[test]
 fn stdout_y4m_equals_the_file() {
     if !have_vectors() {
         return;

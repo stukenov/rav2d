@@ -44,18 +44,10 @@ impl Source {
 
         if head == b"DKIF" {
             let hdr = ivf::read_header(&mut reader)?;
-            let fps = (
-                if hdr.timebase_den > 0 {
-                    hdr.timebase_den
-                } else {
-                    30
-                },
-                if hdr.timebase_num > 0 {
-                    hdr.timebase_num
-                } else {
-                    1
-                },
-            );
+            let fps = match (hdr.timebase_den, hdr.timebase_num) {
+                (0, _) | (_, 0) => (30, 1),
+                rate => rate,
+            };
             let kind = Kind::Ivf {
                 width: hdr.width,
                 height: hdr.height,
