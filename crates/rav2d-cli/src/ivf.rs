@@ -52,8 +52,9 @@ const MAX_FRAME_SIZE: usize = 256 << 20;
 
 pub fn read_frame<R: Read>(reader: &mut R) -> io::Result<Option<IvfFrame>> {
     let mut hdr = [0u8; IVF_FRAME_HEADER_SIZE];
-    match reader.read_exact(&mut hdr) {
-        Ok(()) => {}
+    // EOF is clean only before the first byte of a frame header.
+    match reader.read_exact(&mut hdr[..1]) {
+        Ok(()) => reader.read_exact(&mut hdr[1..])?,
         Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
         Err(e) => return Err(e),
     }
@@ -70,4 +71,26 @@ pub fn read_frame<R: Read>(reader: &mut R) -> io::Result<Option<IvfFrame>> {
     reader.read_exact(&mut data)?;
 
     Ok(Some(IvfFrame { data }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_frame_boundary_is_clean_eof() {
+        let mut frame = [0u8; IVF_FRAME_HEADER_SIZE + 1];
+        frame[0] = 1;
+        frame[IVF_FRAME_HEADER_SIZE] = 42;
+        for len in 1..frame.len() {
+            assert_eq!(
+                read_frame(&mut &frame[..len]).err().map(|e| e.kind()),
+                Some(io::ErrorKind::UnexpectedEof),
+                "truncated at byte {len}"
+            );
+        }
+        let mut input = &frame[..];
+        assert_eq!(read_frame(&mut input).unwrap().unwrap().data, [42]);
+        assert!(read_frame(&mut input).unwrap().is_none());
+    }
 }
