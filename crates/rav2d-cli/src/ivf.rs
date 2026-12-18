@@ -22,6 +22,21 @@ pub fn read_header<R: Read>(reader: &mut R) -> io::Result<IvfHeader> {
         ));
     }
 
+    let version = u16::from_le_bytes([buf[4], buf[5]]);
+    if version != 0 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("unsupported IVF version: {version}"),
+        ));
+    }
+    let header_size = u16::from_le_bytes([buf[6], buf[7]]);
+    if usize::from(header_size) != IVF_HEADER_SIZE {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("unsupported IVF header size: {header_size}"),
+        ));
+    }
+
     let codec = &buf[8..12];
     if codec != b"AV02" && codec != b"AV01" && codec != b"av02" && codec != b"av01" {
         return Err(io::Error::new(

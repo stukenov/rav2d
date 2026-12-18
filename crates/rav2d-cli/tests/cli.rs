@@ -227,3 +227,24 @@ fn corrupt_stream_exits_with_1() {
     let out = rav2d(&[path(&file), "-q"]);
     assert_eq!(out.status.code(), Some(1), "{out:?}");
 }
+
+#[test]
+fn rejects_unsupported_ivf_headers() {
+    let input = tmp("unsupported-header.ivf");
+    for (version, size, message) in [
+        (1u16, 32u16, "unsupported IVF version"),
+        (0, 16, "unsupported IVF header size"),
+        (0, 48, "unsupported IVF header size"),
+    ] {
+        let mut header = [0u8; 32];
+        header[..4].copy_from_slice(b"DKIF");
+        header[4..6].copy_from_slice(&version.to_le_bytes());
+        header[6..8].copy_from_slice(&size.to_le_bytes());
+        header[8..12].copy_from_slice(b"AV02");
+        std::fs::write(&input, header).unwrap();
+        let out = rav2d(&[path(&input)]);
+        assert!(!out.status.success());
+        assert!(String::from_utf8_lossy(&out.stderr).contains(message));
+    }
+    std::fs::remove_file(input).unwrap();
+}
