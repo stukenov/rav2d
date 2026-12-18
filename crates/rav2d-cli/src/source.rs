@@ -29,11 +29,10 @@ pub enum Kind {
 }
 
 impl Source {
-    pub fn open(path: &str) -> io::Result<(Self, Kind)> {
-        let mut reader: Box<dyn Read> = if path == "-" {
-            Box::new(io::stdin().lock())
-        } else {
-            Box::new(File::open(path)?)
+    pub fn open(input: Option<File>) -> io::Result<(Self, Kind)> {
+        let mut reader: Box<dyn Read> = match input {
+            Some(file) => Box::new(file),
+            None => Box::new(io::stdin().lock()),
         };
 
         // Read the magic without assuming one read returns four bytes: a pipe
