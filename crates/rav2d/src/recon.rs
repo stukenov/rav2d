@@ -1517,7 +1517,7 @@ pub fn decode_coefs(
     }
 
     if eob != 0 {
-        let mut levels = vec![0i8; 1089];
+        let mut levels = [0i8; 1089];
         let is_stx = stx_type != 0 && tx_class == 0;
 
         macro_rules! decode_coefs_class {
