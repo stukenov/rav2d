@@ -36,8 +36,9 @@ pub fn read_header<R: Read>(reader: &mut R) -> io::Result<IvfHeader> {
     Ok(IvfHeader {
         width: u16::from_le_bytes([buf[12], buf[13]]) as u32,
         height: u16::from_le_bytes([buf[14], buf[15]]) as u32,
-        timebase_num: u32::from_le_bytes([buf[16], buf[17], buf[18], buf[19]]),
-        timebase_den: u32::from_le_bytes([buf[20], buf[21], buf[22], buf[23]]),
+        // IVF stores rate first, then scale. The time base is scale/rate.
+        timebase_den: u32::from_le_bytes([buf[16], buf[17], buf[18], buf[19]]),
+        timebase_num: u32::from_le_bytes([buf[20], buf[21], buf[22], buf[23]]),
         num_frames: u32::from_le_bytes([buf[24], buf[25], buf[26], buf[27]]),
     })
 }
