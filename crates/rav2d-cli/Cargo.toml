@@ -16,5 +16,6 @@ name = "rav2d"
 path = "src/main.rs"
 
 [dependencies]
+same-file = "1"
 rav2d = { workspace = true }
 clap = { version = "4", features = ["derive"] }

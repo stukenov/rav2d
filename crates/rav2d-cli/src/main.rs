@@ -12,6 +12,7 @@ use std::time::Instant;
 use clap::{ArgAction, Parser};
 use rav2d::{Data, Decoder, Rav2dError, Settings};
 
+use same_file::Handle;
 use sink::{Format, Sink};
 use source::{Kind, Source};
 
@@ -152,12 +153,30 @@ fn expected_md5(arg: &str) -> Result<String, CliError> {
     }
 }
 
-fn open_output(path: &str) -> Result<Box<dyn Write>, CliError> {
+fn open_output(path: &str, input: Option<&File>) -> Result<Box<dyn Write>, CliError> {
     if path == "-" {
         return Ok(Box::new(BufWriter::new(io::stdout().lock())));
     }
-    let file =
-        File::create(path).map_err(|e| CliError::usage(format!("cannot create {path}: {e}")))?;
+    let file = File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)
+        .map_err(|e| CliError::usage(format!("cannot create {path}: {e}")))?;
+    // Compare the open files, including hard links, before truncating.
+    if let Some(input) = input {
+        let identity = |f: &File| {
+            f.try_clone()
+                .and_then(Handle::from_file)
+                .map_err(|e| CliError::usage(format!("cannot identify file: {e}")))
+        };
+        if identity(input)? == identity(&file)? {
+            return Err(CliError::usage("input and output must be different files"));
+        }
+    }
+    if file.metadata().map_err(CliError::output)?.is_file() {
+        file.set_len(0).map_err(CliError::output)?;
+    }
     Ok(Box::new(BufWriter::new(file)))
 }
 
@@ -183,12 +202,20 @@ fn run(args: Args) -> Result<(), CliError> {
     } else {
         None
     };
+    let input = if args.input == "-" {
+        None
+    } else {
+        Some(
+            File::open(&args.input)
+                .map_err(|e| CliError::usage(format!("cannot read {}: {e}", args.input)))?,
+        )
+    };
     let out_writer = match &output {
-        Some((_, path)) => Some(open_output(path)?),
+        Some((_, path)) => Some(open_output(path, input.as_ref())?),
         None => None,
     };
 
-    let (mut source, kind) = Source::open(&args.input)
+    let (mut source, kind) = Source::open(input)
         .map_err(|e| CliError::usage(format!("cannot read {}: {e}", args.input)))?;
     let log = !args.quiet;
     if log {

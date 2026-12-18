@@ -588,6 +588,7 @@ version = "0.4.4"
 dependencies = [
  "clap",
  "rav2d",
+ "same-file",
 ]
 
 [[package]]

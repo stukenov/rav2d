@@ -227,3 +227,20 @@ fn corrupt_stream_exits_with_1() {
     let out = rav2d(&[path(&file), "-q"]);
     assert_eq!(out.status.code(), Some(1), "{out:?}");
 }
+
+#[test]
+fn output_cannot_replace_input() {
+    let input = tmp("same-input.y4m");
+    let alias = tmp("same-alias.y4m");
+    let _ = std::fs::remove_file(&alias);
+    std::fs::write(&input, b"original bytes").unwrap();
+    std::fs::hard_link(&input, &alias).unwrap();
+    for output in [&input, &alias] {
+        let result = rav2d(&[path(&input), "-o", path(output)]);
+        assert_eq!(result.status.code(), Some(2));
+        assert!(String::from_utf8_lossy(&result.stderr).contains("different files"));
+        assert_eq!(std::fs::read(&input).unwrap(), b"original bytes");
+    }
+    std::fs::remove_file(alias).unwrap();
+    std::fs::remove_file(input).unwrap();
+}
